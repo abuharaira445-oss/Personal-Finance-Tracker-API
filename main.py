@@ -9,7 +9,7 @@ def register_user(data: models.User):
     database.c.execute("SELECT * FROM users WHERE email = ?", (data.email,))
     if database.c.fetchone():
         raise HTTPException(status_code=400, detail="Email already registered")
-    database.c.execute("INSERT INTO users (email) VALUES (?)",(data.email,))
+    database.c.execute("INSERT INTO users (email, password) VALUES (?, ?)",(data.email, data.password))
     database.con.commit()
     user_id = database.c.lastrowid
     return {
@@ -19,17 +19,33 @@ def register_user(data: models.User):
     }
 
 @app.post("/balance")
-def balance(user_id: int):
-    database.c.execute("SELECT balance FROM users WHERE user_id = ?", (user_id,))
+def balance(data: models.Balance):
+    check_id = database.c.execute("SELECT * FROM users WHERE user_id = ?", (data.user_id,)).fetchone()
+    if not check_id:
+       raise HTTPException(status_code=404, detail="User not found")
+    check_email = database.c.execute("SELECT * FROM users WHERE user_id = ? AND email = ?", (data.user_id, data.email)).fetchone()
+    if not check_email:
+       raise HTTPException(status_code=404, detail="Check email and try again")
+    check_password = database.c.execute("SELECT * FROM users WHERE user_id = ? AND email = ? AND password = ?", (data.user_id, data.email, data.password)).fetchone()
+    if not check_password:
+       raise HTTPException(status_code=404, detail="Check password and try again")
+    database.c.execute("SELECT balance FROM users WHERE user_id = ?", (data.user_id,))
     row = database.c.fetchone()
     balance = row[0] if row else "Error"
     return {"balance": balance}
 
 @app.post("/transaction")
 def make_transaction(data: models.TransactionCreate):
-
+    check_id = database.c.execute("SELECT * FROM users WHERE user_id = ?", (data.user_id,)).fetchone()
+    if not check_id:
+       raise HTTPException(status_code=404, detail="User not found")
+    check_email = database.c.execute("SELECT * FROM users WHERE user_id = ? AND email = ?", (data.user_id, data.email)).fetchone()
+    if not check_email:
+       raise HTTPException(status_code=404, detail="Check email and try again")
+    check_password = database.c.execute("SELECT * FROM users WHERE user_id = ? AND email = ? AND password = ?", (data.user_id, data.email, data.password)).fetchone()
+    if not check_password:
+       raise HTTPException(status_code=404, detail="Check password and try again")
     now = datetime.now().strftime('%Y-%m-%d')
-
     database.con.commit()
     if data.type == "income":
        database.c.execute("INSERT INTO transactions (user_id, amount, type, date) VALUES (?, ?, ?, ?)",
@@ -52,8 +68,17 @@ def make_transaction(data: models.TransactionCreate):
         "date": tx[4]
     }
 
-@app.post("/income/{user_id}")
-def get_current_month_income(user_id):
+@app.post("/income")
+def get_current_month_income(data: models.Income):
+    check_id = database.c.execute("SELECT * FROM users WHERE user_id = ?", (data.user_id,)).fetchone()
+    if not check_id:
+       raise HTTPException(status_code=404, detail="User not found")
+    check_email = database.c.execute("SELECT * FROM users WHERE user_id = ? AND email = ?", (data.user_id, data.email)).fetchone()
+    if not check_email:
+       raise HTTPException(status_code=404, detail="Check email and try again")
+    check_password = database.c.execute("SELECT * FROM users WHERE user_id = ? AND email = ? AND password = ?", (data.user_id, data.email, data.password)).fetchone()
+    if not check_password:
+       raise HTTPException(status_code=404, detail="Check password and try again")
     now = datetime.now()
     total = 0
 
@@ -62,7 +87,7 @@ def get_current_month_income(user_id):
         FROM transactions
         WHERE user_id = ?
           AND type = 'income'
-    """, (user_id,))
+    """, (data.user_id,))
 
     for row in database.c.fetchall():
         amount, date_str = row
@@ -72,8 +97,17 @@ def get_current_month_income(user_id):
 
     return total
 
-@app.post("/expense/{user_id}")
-def get_current_month_expense(user_id):
+@app.post("/expense")
+def get_current_month_expense(data: models.Expense):
+    check_id = database.c.execute("SELECT * FROM users WHERE user_id = ?", (data.user_id,)).fetchone()
+    if not check_id:
+       raise HTTPException(status_code=404, detail="User not found")
+    check_email = database.c.execute("SELECT * FROM users WHERE user_id = ? AND email = ?", (data.user_id, data.email)).fetchone()
+    if not check_email:
+       raise HTTPException(status_code=404, detail="Check email and try again")
+    check_password = database.c.execute("SELECT * FROM users WHERE user_id = ? AND email = ? AND password = ?", (data.user_id, data.email, data.password)).fetchone()
+    if not check_password:
+       raise HTTPException(status_code=404, detail="Check password and try again")
     now = datetime.now()
     total = 0
 
@@ -82,7 +116,7 @@ def get_current_month_expense(user_id):
         FROM transactions
         WHERE user_id = ?
           AND type = 'expense'
-    """, (user_id,))
+    """, (data.user_id,))
 
     for row in database.c.fetchall():
         amount, date_str = row
